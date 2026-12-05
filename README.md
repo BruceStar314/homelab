@@ -38,3 +38,36 @@ I use it to practice Linux administration, networking, and security.
 
 **Next:** system updates, reserve the server's IP on the router, SSH in from
 my main laptop, lid-close and battery settings, and the `ufw` firewall.
+
+### Dec 4, 2026: Updates, battery limit, and lid-close setting
+
+**Done**
+- Confirmed yesterday's Wi-Fi config works: `wlp3s0` is up and got an
+  address from the router over DHCP.
+- Ran `sudo apt update && sudo apt upgrade -y`. The login screen now shows
+  0 pending updates.
+- Turned on Lenovo's battery conservation mode, so the battery stops charging
+  at a set level while the laptop stays plugged in as a server.
+  - Found the setting with `find /sys -name conservation_mode`.
+  - Enabled it with
+    `echo 1 | sudo tee $(find /sys -name conservation_mode 2>/dev/null)`
+    and confirmed with `cat` (returns `1`).
+- Set the server to keep running with the lid closed by adding
+  `/etc/systemd/logind.conf.d/lid.conf` with `HandleLidSwitch=ignore`
+  (plus the external-power and docked versions). I used a separate drop-in
+  file instead of editing the main config.
+
+**What I learned**
+- `$(...)` feeds one command's output into another, so you don't have to
+  type long paths by hand.
+- `<path>` in instructions is a placeholder. Bash reads `<` as a redirect, so
+  typing it literally gives `syntax error near unexpected token 'newline'`.
+- SSH is for connecting from another machine. The first time you connect,
+  compare the host key fingerprint with the one on the server to make sure
+  you're connecting to the right machine.
+- Spectrum's Advanced WiFi routers are managed in the My Spectrum app, and
+  IP reservation there only locks in the address the device already has.
+
+**Next:** reboot and test SSH from my desktop with the lid closed, reserve the
+server's IP in the My Spectrum app, and turn on the `ufw` firewall (allow
+OpenSSH first).
