@@ -71,3 +71,23 @@ my main laptop, lid-close and battery settings, and the `ufw` firewall.
 **Next:** reboot and test SSH from my desktop with the lid closed, reserve the
 server's IP in the My Spectrum app, and turn on the `ufw` firewall (allow
 OpenSSH first).
+
+### Dec 5, 2026: Restart test, IP check, and firewall
+
+**Restart and IP check**
+- Rebooted the server and confirmed it reconnected to Wi-Fi on its own.
+  Checked its address with `ip a` under `wlp3s0`.
+- Decided not to reserve the IP address in the router for now. If SSH stops
+  connecting, I'll check `ip a` on the server for the new address. Tailscale
+  would give the server a permanent address and name later. Pi-hole would
+  need a fixed address, which I'd set on the server in netplan.
+
+**Firewall (ufw)**
+- Allowed SSH first with `sudo ufw allow OpenSSH`, then turned the firewall
+  on with `sudo ufw enable`. Doing it in that order keeps the firewall from
+  cutting off my SSH session.
+- `sudo ufw status verbose` shows it active with SSH allowed. All other
+  incoming traffic is blocked by default.
+
+**Basic setup is done:** Ubuntu Server, Wi-Fi, updates, SSH, lid-close and
+battery settings, and a firewall.
