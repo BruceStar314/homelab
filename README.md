@@ -91,3 +91,50 @@ OpenSSH first).
 
 **Basic setup is done:** Ubuntu Server, Wi-Fi, updates, SSH, lid-close and
 battery settings, and a firewall.
+
+### Dec 10, 2026: Project 1, secure remote access (SSH keys + Tailscale)
+
+**Goal:** reach the server from anywhere, with key-only logins and no ports
+opened on my router.
+
+**1. SSH key login**
+- Made an `ed25519` key pair on my MacBook Air with `ssh-keygen`, protected
+  by a passphrase. The private key stays on the Mac.
+- Copied the public key to the server's `~/.ssh/authorized_keys`, with
+  `700` permissions on `~/.ssh` and `600` on the file.
+- Confirmed the login now asks for my key passphrase instead of the server
+  password.
+
+**2. Turned off password logins**
+- Added a separate settings file, `/etc/ssh/sshd_config.d/00-hardening.conf`:
+  - `PasswordAuthentication no`
+  - `KbdInteractiveAuthentication no`
+  - `PermitRootLogin no`
+- Named it `00-` so SSH reads it first. SSH uses the first value it finds for
+  each setting.
+- Checked the config with `sudo sshd -t`, confirmed the active settings with
+  `sudo sshd -T`, then restarted SSH.
+- Tested from the Mac in a second window while keeping the first session open
+  as a fallback. Key login works, and
+  `ssh -o PubkeyAuthentication=no` is refused with
+  `Permission denied (publickey)`.
+
+**3. Tailscale**
+- Installed Tailscale on the server with the official install script and ran
+  `sudo tailscale up`. Installed the Mac app and signed in with the same account.
+- I can now connect with `ssh bruce@homelab` by name, so the changing home IP
+  doesn't matter.
+- Turned off key expiry for the server in the Tailscale admin console, so it
+  stays connected.
+- Tested from outside my home network on my phone's hotspot, and it connected.
+
+**What I learned**
+- Always check the prompt before running a command. `bruce@homelab` is the
+  server and `bruceramirez@Bruces-Air` is my Mac. I ran a test on the server
+  by mistake, and it was refused because the private key only lives on the Mac.
+- Keep a working session open when changing SSH settings, so a mistake can't
+  lock you out.
+- Tailscale gives remote access without port forwarding, so nothing on my home
+  network is exposed to the internet.
+
+**Next:** Active Directory lab (Windows Server domain, users, Group Policy).
