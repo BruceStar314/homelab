@@ -138,3 +138,43 @@ opened on my router.
   network is exposed to the internet.
 
 **Next:** Active Directory lab (Windows Server domain, users, Group Policy).
+
+### Dec 14, 2026: Project 2, Pi-hole over Tailscale (part 1)
+
+**Goal:** ad and tracker blocking for my Mac and phone that works anywhere,
+using Tailscale instead of router changes. Pi-hole normally needs a fixed IP
+and router DNS settings, and my router can only be managed through my ISP's app.
+
+**Installed Pi-hole**
+- Installed Pi-hole v6 on the Ubuntu server. I downloaded the installer and
+  read it with `less` before running it as root.
+- Chose Quad9 (filtered, DNSSEC) as the upstream DNS, kept the default
+  blocklist, and turned query logging on.
+- Set my own admin password with `sudo pihole setpassword`.
+- Tested on the server: `dig @127.0.0.1 example.com` returns a real IP, and
+  `dig @127.0.0.1 doubleclick.net` returns `0.0.0.0` (blocked).
+
+**Locked it down to Tailscale only**
+- Opened DNS and the dashboard only on the Tailscale connection:
+  - `sudo ufw allow in on tailscale0 to any port 53`
+  - `sudo ufw allow in on tailscale0 to any port 80 proto tcp`
+  - `sudo ufw allow in on tailscale0 to any port 443 proto tcp`
+- Set Pi-hole to answer requests from any address
+  (`pihole-FTL --config dns.listeningMode ALL`), because Tailscale devices
+  connect from `100.x` addresses. The firewall still decides who can reach it.
+- Tested from my Mac over Tailscale: DNS lookups through the server work and
+  block ad domains, and the dashboard loads at `http://homelab/admin`. A DNS
+  lookup to the server's home network address times out, which confirms the
+  firewall blocks it.
+
+**What I learned**
+- Pi-hole blocks ads at the DNS level: for known ad domains, it answers
+  `0.0.0.0` instead of the real address, so the ad never loads.
+- Security works in layers: the firewall controls who can reach a service,
+  and the service controls how it responds.
+- My first SSH attempt timed out, so my next commands ran on my Mac instead
+  of the server. Check the prompt before running server commands.
+
+**Next:** turn off Tailscale DNS on the server itself
+(`tailscale set --accept-dns=false`), set the server as my Tailscale DNS
+server with Override DNS servers on, add my phone, and test on cellular data.
