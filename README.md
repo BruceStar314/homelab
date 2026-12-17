@@ -178,3 +178,48 @@ and router DNS settings, and my router can only be managed through my ISP's app.
 **Next:** turn off Tailscale DNS on the server itself
 (`tailscale set --accept-dns=false`), set the server as my Tailscale DNS
 server with Override DNS servers on, add my phone, and test on cellular data.
+
+### Dec 16, 2026: Project 2, Pi-hole over Tailscale (part 2, done)
+
+**Pointed my devices at Pi-hole**
+- On the server, turned off Tailscale DNS for the server itself
+  (`sudo tailscale set --accept-dns=false`). The DNS server keeps using normal
+  DNS for its own lookups, so it doesn't loop back through itself.
+- In the Tailscale admin console (DNS page), added the server's Tailscale IP
+  as a custom global nameserver and turned on **Override DNS servers**, so every
+  device on my Tailscale network uses Pi-hole. MagicDNS stays on, so `homelab`
+  still works as a name.
+- Installed Tailscale on my phone and signed in with the same account.
+
+**How it fits together**
+
+```mermaid
+flowchart LR
+  Mac[MacBook] -->|DNS over Tailscale| PH[Pi-hole on homelab]
+  Phone[Phone] -->|DNS over Tailscale| PH
+  PH -->|ad or tracker domain| Block[Blocked: answers 0.0.0.0]
+  PH -->|normal domain| Q9[Quad9 upstream DNS]
+```
+
+**Tested**
+- Pi-hole's Query Log shows requests from both my Mac and my phone, with ad
+  and tracker domains blocked.
+- Turned off my phone's Wi-Fi and browsed on cellular data. The requests still
+  went through Pi-hole, so blocking works away from home.
+
+**Tradeoff I accepted**
+- With Override on, my devices get their DNS from the ThinkBook. If it's
+  offline, websites won't load until I turn Tailscale off on that device.
+
+**What I learned**
+- The difference between a device's own DNS settings and network-wide DNS set
+  through Tailscale, and what "override" changes.
+- Why a DNS server shouldn't send its own lookups through itself: it creates
+  a loop and a single point of failure.
+
+**Project 2 result:** ad and tracker blocking on my Mac and phone from
+anywhere, with no ports opened on my router and Pi-hole reachable only
+over Tailscale.
+
+**Next:** Project 3, either a Python script that flags failed logins or
+Wazuh security monitoring.
