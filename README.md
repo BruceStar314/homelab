@@ -223,3 +223,13 @@ over Tailscale.
 
 **Next:** Project 3, either a Python script that flags failed logins or
 Wazuh security monitoring.
+
+### Dec 17, 2026: Project 3, Python script that flags failed logins
+
+- Reads `journalctl -u ssh -o short-iso` output (Ubuntu 26.04 log format)
+- Finds failed logins for real users, made-up usernames, and successful logins
+- Alerts when one IP fails 5+ times in 10 minutes
+- Alerts when an IP logs in successfully right after failing
+- Prints a summary report and exits with code 1 when there are alerts
+- Tested against a simulated attack: 6 logins without a key, plus
+  guesses for admin, root, test and oracle
