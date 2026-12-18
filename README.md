@@ -233,3 +233,59 @@ Wazuh security monitoring.
 - Prints a summary report and exits with code 1 when there are alerts
 - Tested against a simulated attack: 6 logins without a key, plus
   guesses for admin, root, test and oracle
+
+### Dec 17–18, 2026: Project 3, SSH log-hunting script (Python)
+
+**Goal:** write a script that reads my server's SSH logs, finds failed logins,
+and flags suspicious patterns, the way a SOC analyst would.
+Script: [`ssh_hunter.py`](ssh_hunter.py)
+
+**1. Made test data**
+- From my Mac, failed SSH logins on purpose: 6 attempts as my real user without
+  my key, plus attempts as `admin`, `root`, `test` and `oracle`, user names
+  attackers commonly guess.
+
+**2. Found the evidence**
+- Read the SSH logs with
+  `sudo journalctl -u ssh --since "15 min ago" --no-pager`.
+- Three kinds of lines mattered:
+  - `Connection closed by authenticating user bruce <ip> port ... [preauth]`
+    is a real account where the login failed.
+  - `Invalid user admin from <ip> port ...` is a user name that doesn't exist.
+  - `Accepted publickey for bruce from <ip> port ...` is a successful login.
+
+**3. Wrote the script**
+- Three regular expressions match those lines and pull out the time, user and IP.
+- Counts failures by IP and by user name, and lists made-up user names separately.
+- Two detections:
+  - **Brute force:** 5 or more failures from one IP within 10 minutes. It uses a
+    sliding time window.
+  - **Login after failures:** a successful login from an IP that just failed,
+    which could mean a guess worked.
+- Returns exit code 1 when there are alerts, so a scheduled job can react later.
+
+**4. Ran it**
+
+```
+sudo journalctl -u ssh -o short-iso --since "24 hours ago" | python3 ssh_hunter.py
+```
+
+`-o short-iso` adds the year to each timestamp so the script can parse it.
+It caught all 10 failures and raised both alerts.
+
+**5. Tuned a false positive**
+- The "login after failures" alert fired on my own normal login.
+- Added `TRUSTED_IPS` for my Mac's Tailscale address, and skipped **only** that
+  alert for trusted IPs. The brute-force alert still applies to every IP,
+  because a stolen or hacked laptop should still trigger it.
+- After tuning, only the real brute-force alert remains.
+
+**What I learned**
+- Pipes (`|`) send one command's output into another program.
+- `scp` copies files between machines over SSH.
+- Tuning: suppress as narrowly as possible. Ignore one alert for one known
+  source, not everything from it.
+- `journalctl` only exists on Linux. I ran it on my Mac by mistake, so check
+  the prompt first.
+
+**Next:** run the script automatically every day, and save each report.
