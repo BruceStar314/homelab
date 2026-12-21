@@ -289,3 +289,68 @@ It caught all 10 failures and raised both alerts.
   the prompt first.
 
 **Next:** run the script automatically every day, and save each report.
+
+### Dec 19–20, 2026: Incident: Wi-Fi card froze and took the server offline
+
+**Status:** Fixed with a workaround, now monitoring.
+
+**Summary**
+About 33 hours after boot, the server's Wi-Fi card stopped responding and the
+server dropped off the network. The console filled with repeated kernel errors.
+A reboot restored service. I traced it to a known Linux driver issue with this
+Wi-Fi chip and applied a workaround.
+
+**Impact**
+- The server was offline: no SSH, and Tailscale couldn't reach it.
+- Pi-hole was down too. My Mac and phone get their DNS from it over Tailscale,
+  so websites wouldn't load on them until I turned Tailscale off.
+
+**What I saw**
+The console was flooded with hundreds of lines per second like:
+
+```
+[121361.162907] rtw89_8852be 0000:03:00.0: read rf busy swsi
+```
+
+- `rtw89_8852be` is the Linux driver for the ThinkBook's Realtek RTL8852BE Wi-Fi card.
+- `read rf busy swsi` means the driver asked the radio for data and the chip
+  never answered, so the driver kept retrying.
+- `[121361...]` is seconds since boot, about 33.7 hours, so the card ran fine
+  for a day and a half before it locked up.
+
+**Root cause**
+This is a known problem with this chip on Linux, most often linked to power
+saving: the card goes into a low-power state and sometimes fails to wake up.
+A reboot resets the chip and reloads the driver, which is why restarting fixed it.
+The same card caused the installer crash in November.
+Reference: [Linux kernel bug 217978](https://bugzilla.kernel.org/show_bug.cgi?id=217978)
+
+**Fix**
+1. Installed pending updates, which can include newer driver and firmware fixes:
+   `sudo apt update && sudo apt upgrade -y`
+2. Turned off the driver's power-saving features with a module settings file:
+
+   ```
+   printf "options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y\noptions rtw89_core disable_ps_mode=y\n" | sudo tee /etc/modprobe.d/70-rtw89.conf
+   sudo reboot
+   ```
+
+**Verification**
+- `cat /sys/module/rtw89_core/parameters/disable_ps_mode` returns `Y`, so the
+  setting is active.
+
+**Monitoring and next steps**
+- This workaround doesn't fix every machine with this chip, so I'm watching for repeats.
+- If it happens again, after rebooting I'll check the previous boot's kernel log:
+  `journalctl -k -b -1 | grep rtw89 | head -20`
+- If it keeps happening, the reliable fix is Ethernet or a USB Wi-Fi adapter
+  whose chip has better Linux support.
+
+**What I learned**
+- How to read kernel messages: driver name, device address, and seconds since boot.
+- `-b -1` in `journalctl` shows logs from the previous boot, which is how you
+  investigate a crash after restarting.
+- Turning off power saving uses a little more power, which is fine for a server
+  that stays plugged in.
+- Pi-hole made the server a single point of failure for DNS on my other devices.
+  When the server goes down, more than the server breaks.
