@@ -354,3 +354,67 @@ Reference: [Linux kernel bug 217978](https://bugzilla.kernel.org/show_bug.cgi?id
   that stays plugged in.
 - Pi-hole made the server a single point of failure for DNS on my other devices.
   When the server goes down, more than the server breaks.
+
+### Dec 22, 2026: Project 4, automation and monitoring (cron + Healthchecks)
+
+**Goal:** run my SSH log report automatically every day, get an email when it
+finds suspicious logins, and get an email if the server goes offline. The Wi-Fi
+incident showed I had no way of knowing the server was down unless I looked.
+
+**How it fits together**
+
+```mermaid
+flowchart LR
+  Cron[cron on homelab] -->|8:00 daily| Wrap[run_ssh_hunter.sh]
+  Wrap --> Py[ssh_hunter.py]
+  Py --> File[Saved report in ~/reports]
+  Wrap -->|exit code + report| HC[Healthchecks.io]
+  Cron -->|every 5 min heartbeat| HC
+  HC -->|alert found, or heartbeat missed| Email[Email to me]
+```
+
+**1. Set the server's time zone**
+- `sudo timedatectl set-timezone America/Los_Angeles`, so "8:00" means my local time.
+- Restarted cron afterward with `sudo systemctl restart cron`, because cron reads
+  the time zone when it starts.
+
+**2. Least privilege for reading logs**
+- A scheduled job can't type a `sudo` password, so I didn't run it as admin.
+  I added my user to the `systemd-journal` group, which allows reading system
+  logs and nothing else:
+  `sudo usermod -aG systemd-journal bruce`
+
+**3. Wrapper script:** [`run_ssh_hunter.sh`](run_ssh_hunter.sh)
+- Runs the report on the last 24 hours of SSH logs and saves it as
+  `~/reports/ssh-report-YYYY-MM-DD.txt`.
+- Reads the Python script's exit code with `${PIPESTATUS[1]}`: 0 means clean,
+  1 means alerts.
+- Sends that code and the report to Healthchecks with `curl`. A code of 1
+  marks the check as failed and triggers an email.
+
+**4. Scheduled with cron** (`crontab -l`)
+
+```
+0 8 * * * /home/bruce/run_ssh_hunter.sh
+*/5 * * * * curl -fsS -m 10 --retry 3 -o /dev/null <ping-url>
+```
+
+- The first line runs the daily report at 8:00 a.m.
+- The second line is the heartbeat: the server checks in every 5 minutes. If
+  Healthchecks hears nothing for 15 minutes, it emails me that the server is down.
+
+**5. Tested**
+- The heartbeat check turned green within 5 minutes.
+- Ran the report by hand, and Healthchecks received its result.
+- Sent a test alert email from Healthchecks.
+
+**What I learned**
+- cron schedule fields are minute, hour, day of month, month and day of week.
+  `*/5` means every 5 minutes.
+- Lines for `crontab -e` go inside the editor, not at the prompt.
+- Heartbeat monitoring: the server can't send an alert when it's dead, so an
+  outside service alerts when the check-ins stop.
+- Ping URLs work like passwords. Anyone with one can send fake check-ins, so
+  they stay out of this repo.
+
+**Next:** check whether the server has enough memory for Wazuh (`free -h`).
